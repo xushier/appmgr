@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
 from sqlalchemy import func, or_, select
@@ -469,16 +467,10 @@ def ai_classify(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="AI 未启用")
 
     meta = build_app_meta(session, app)
-    icon_b64 = None
-    if app.icon_path and config.get("use_icon"):
-        path = get_settings().icons_dir / app.icon_path
-        if path.exists():
-            icon_b64 = base64.b64encode(path.read_bytes()).decode()
     try:
         result = ai.classify(
             config,
             meta,
-            icon_b64,
             categories=taxonomy.known_categories(session),
             tags=taxonomy.known_tags(session),
         )
@@ -496,7 +488,7 @@ def ai_classify(
 
 
 def build_app_meta(session: Session, app: App) -> dict:
-    """给 AI 的分类上下文：名字、开发商、版本、平台、现有标签与分类提示。"""
+    """给 AI 的分类上下文：名字、开发商、版本、平台、现有分类与标签。"""
     rows = session.execute(
         select(Artifact.platform, Artifact.version_label).where(
             Artifact.app_id == app.id, Artifact.status != "trashed"
@@ -511,6 +503,7 @@ def build_app_meta(session: Session, app: App) -> dict:
         "platforms": platforms,
         "description": app.description,
         "current_category": app.app_group,
+        "existing_tags": _tags_of(session, app.id),
     }
 
 

@@ -282,9 +282,6 @@ def handle_check_link(ctx: JobContext) -> dict:
 @register("ai_classify")
 def handle_ai_classify(ctx: JobContext) -> dict:
     """AI 自动分类：只在分类/标签空着时写，不覆盖人工已填的内容。"""
-    import base64
-    from pathlib import Path as _Path
-
     from ..models import AppTag, Tag
     from . import ai, settings_service, taxonomy
 
@@ -296,23 +293,32 @@ def handle_ai_classify(ctx: JobContext) -> dict:
     if not config.get("enabled"):
         return {"skipped": True, "reason": "ai disabled"}
 
+    existing = ctx.session.execute(
+        select(Tag.name).join(AppTag, AppTag.tag_id == Tag.id).where(AppTag.app_id == app.id)
+    ).scalars().all()
+    platforms = sorted(
+        {
+            row[0]
+            for row in ctx.session.execute(
+                select(Artifact.platform).where(
+                    Artifact.app_id == app.id, Artifact.status != "trashed"
+                )
+            ).all()
+            if row[0]
+        }
+    )
     meta = {
         "name": app.name,
         "developer": app.developer,
         "version": app.latest_version_label,
+        "platforms": platforms,
         "current_category": app.app_group,
+        "existing_tags": list(existing),
     }
-    icon_b64 = None
-    if app.icon_path and config.get("use_icon"):
-        path = get_settings().icons_dir / app.icon_path
-        if path.exists():
-            icon_b64 = base64.b64encode(_Path(path).read_bytes()).decode()
-
     try:
         result = ai.classify(
             config,
             meta,
-            icon_b64,
             categories=taxonomy.known_categories(ctx.session),
             tags=taxonomy.known_tags(ctx.session),
         )
@@ -327,9 +333,6 @@ def handle_ai_classify(ctx: JobContext) -> dict:
     if not app.app_group and category:
         app.app_group = category
         applied.append("category")
-    existing = ctx.session.execute(
-        select(Tag.name).join(AppTag, AppTag.tag_id == Tag.id).where(AppTag.app_id == app.id)
-    ).scalars().all()
     if not existing and tags:
         for name in tags:
             tag = ctx.session.execute(select(Tag).where(Tag.name == name)).scalars().first()

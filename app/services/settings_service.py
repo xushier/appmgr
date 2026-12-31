@@ -26,7 +26,6 @@ DEFAULTS: dict[str, Any] = {
         "model": "gpt-4o-mini",
         "api_key": None,
         "timeout": 60,
-        "use_icon": True,
         "allow_private_network": False,
         "auto_classify": True,
         "prompt": None,

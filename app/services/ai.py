@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import base64
-import io
 import ipaddress
 import json
 import logging
@@ -49,10 +47,9 @@ PRIVATE_NETS = [
     ipaddress.ip_network("fe80::/10"),
 ]
 
-# 发图给模型前把图标压到 ≤128px 的 PNG：原始图标最大 1024px（.icns 1.8MB → base64 2.5MB），
-# 视觉模型的预处理还慢，等于把一次 2~3 秒的请求拖成几十秒。
-ICON_MAX_SIDE = 128
-
+# 只把文字信息（名字/开发商/分类/标签）交给模型，不再传图标：
+# 图标是 1024px 的大图（base64 后可达 2.5MB），传图既慢又容易超时，
+# 而对「这软件属于什么类」这个判断，名字与现有标签已经够用。
 _dns_cache: dict[str, tuple[float, list[str]]] = {}
 _DNS_TTL = 300.0
 
@@ -123,30 +120,6 @@ def validate_target(url: str, *, allow_private: bool | None = None) -> str:
         if _is_blocked(ip):
             raise TargetBlocked(f"目标地址位于私有/保留网段: {address}")
     return url
-
-
-def shrink_icon(icon_b64: str, limit: int = ICON_MAX_SIDE) -> str:
-    """把 base64 图标压成 ≤limit px 的 PNG。
-
-    图标可能是 1024px 的 .icns / .ico / .webp，原样 base64 内联有 1~2.5MB，
-    请求体和视觉模型预处理都会很慢；压到 128px 只有几 KB，分类/识别用不到更大。
-    没有 Pillow 或解码失败就原样返回，不影响主流程。
-    """
-    if not icon_b64:
-        return icon_b64
-    try:
-        from PIL import Image
-
-        raw = base64.b64decode(icon_b64)
-        with Image.open(io.BytesIO(raw)) as image:
-            image.load()
-            frame = image.convert("RGBA")
-            frame.thumbnail((limit, limit), Image.LANCZOS)
-            out = io.BytesIO()
-            frame.save(out, format="PNG", optimize=True)
-        return base64.b64encode(out.getvalue()).decode()
-    except Exception:  # noqa: BLE001 - 压缩失败就用原图
-        return icon_b64
 
 
 def _clean_payload(raw: str) -> dict[str, Any]:
@@ -230,10 +203,9 @@ def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeo
 def recognize(
     config: dict[str, Any],
     meta: dict[str, Any],
-    icon_b64: str | None = None,
     prompt_override: str | None = None,
 ) -> dict[str, Any]:
-    """调用 OpenAI/Anthropic 兼容接口，返回白名单字段。"""
+    """调用 OpenAI/Anthropic 兼容接口，返回白名单字段。只传文本，不传图。"""
     if not config.get("enabled"):
         raise ValueError("AI 未启用")
     base_url = (config.get("base_url") or "").rstrip("/")
@@ -249,18 +221,9 @@ def recognize(
     timeout = float(config.get("timeout") or 60)
     prompt = prompt_override or config.get("prompt") or build_prompt(meta)
     protocol = config.get("protocol") or "openai"
-    if icon_b64 and config.get("use_icon"):
-        icon_b64 = shrink_icon(icon_b64)
 
     if protocol == "anthropic":
         content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
-        if icon_b64:
-            content.append(
-                {
-                    "type": "image",
-                    "source": {"type": "base64", "media_type": "image/png", "data": icon_b64},
-                }
-            )
         resp = _post_json(
             f"{base_url}/v1/messages",
             headers={
@@ -276,14 +239,6 @@ def recognize(
         text = resp.json()["content"][0]["text"]
     else:
         message: dict[str, Any] = {"role": "user", "content": prompt}
-        if icon_b64:
-            message = {
-                "role": "user",
-                "content": [
-                    {"type": "text", "text": prompt},
-                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{icon_b64}"}},
-                ],
-            }
         resp = _post_json(
             f"{base_url}/chat/completions",
             headers={"Authorization": f"Bearer {key}", "content-type": "application/json"},
@@ -388,7 +343,6 @@ def build_classify_prompt(
 def classify(
     config: dict[str, Any],
     meta: dict[str, Any],
-    icon_b64: str | None = None,
     *,
     categories: list[str] | None = None,
     tags: list[str] | None = None,
@@ -399,7 +353,6 @@ def classify(
     payload = recognize(
         config,
         meta,
-        icon_b64,
         prompt_override=build_classify_prompt(meta, categories or [], tags or []),
     )
     raw_category = payload.get("category")

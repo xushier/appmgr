@@ -25,7 +25,7 @@ def test_classify_prompt_mentions_single_category_and_max_three_tags():
 
 
 def test_classify_sanitizes_model_output(monkeypatch):
-    def fake_recognize(config, meta, icon_b64=None, prompt_override=None):
+    def fake_recognize(config, meta, prompt_override=None):
         assert prompt_override and "可选分类" in prompt_override
         return {"category": "  系统工具 ", "tags": ["卸载器", "清理工具", "系统优化", "多出来的", "卸载器"]}
 
@@ -74,7 +74,7 @@ def test_ai_classify_endpoint_returns_suggestions(client, admin, uploaded, monke
     monkeypatch.setattr(
         ai_module,
         "classify",
-        lambda config, meta, icon=None, **kw: {"category": "系统工具", "tags": ["卸载器", "清理工具"]},
+        lambda config, meta, **kw: {"category": "系统工具", "tags": ["卸载器", "清理工具"]},
     )
     app_id = uploaded["app"]["id"]
     resp = client.post(f"/api/apps/{app_id}/ai-classify")
@@ -98,7 +98,7 @@ def test_auto_classify_job_fills_only_empty_fields(client, admin, uploaded, sess
     monkeypatch.setattr(
         ai_module,
         "classify",
-        lambda config, meta, icon=None, **kw: {"category": "系统工具", "tags": ["卸载器", "清理工具"]},
+        lambda config, meta, **kw: {"category": "系统工具", "tags": ["卸载器", "清理工具"]},
     )
     client.put(
         "/api/settings",
@@ -153,3 +153,20 @@ def test_scan_enqueues_ai_classify_when_ai_enabled(client, admin, env, session):
     scanner.scan_inbox(session)
     jobs = session.execute(select(Job).where(Job.type == "ai_classify")).scalars().all()
     assert len(jobs) == 1
+
+
+def test_classify_meta_carries_existing_category_and_tags(client, admin, uploaded, session):
+    """分类上下文 = 软件名 + 发行商 + 现有分类与标签（不再发图标）。"""
+    from app.api.apps import build_app_meta
+    from app.models import App
+
+    app_id = uploaded["app"]["id"]
+    resp = client.patch(f"/api/apps/{app_id}", json={"app_group": "效率办公", "tags": ["笔记", "文件管理"]})
+    assert resp.status_code == 200, resp.text
+    app = session.get(App, app_id)
+    session.refresh(app)
+    meta = build_app_meta(session, app)
+    assert meta["name"]
+    assert meta["current_category"] == "效率办公"
+    assert set(meta["existing_tags"]) == {"笔记", "文件管理"}
+    assert "platforms" in meta and "version" in meta and "developer" in meta

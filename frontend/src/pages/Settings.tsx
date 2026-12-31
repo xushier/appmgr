@@ -568,7 +568,6 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
   const [baseUrl, setBaseUrl] = useState(String(initial.base_url ?? ''))
   const [model, setModel] = useState(String(initial.model ?? ''))
   const [apiKey, setApiKey] = useState('')
-  const [useIcon, setUseIcon] = useState(Boolean(initial.use_icon))
   const [allowPrivate, setAllowPrivate] = useState(Boolean(initial.allow_private_network))
   const [autoClassify, setAutoClassify] = useState(initial.auto_classify !== false)
   const [timeout, setTimeout] = useState(String(initial.timeout ?? 60))
@@ -585,7 +584,6 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
         protocol,
         base_url: baseUrl,
         model,
-        use_icon: useIcon,
         allow_private_network: allowPrivate,
         auto_classify: autoClassify,
         timeout: Math.max(5, Math.min(300, Number(timeout) || 60)),
@@ -710,10 +708,6 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
       </div>
 
       <div className="mt-3 flex flex-wrap gap-4">
-        <span className="flex items-center gap-2 text-[12px] text-muted">
-          发送图标做视觉识别
-          <Toggle checked={useIcon} onChange={setUseIcon} label="发送图标" />
-        </span>
         <span className="flex items-center gap-2 text-[12px] text-muted">
           允许私有网段地址
           <Toggle checked={allowPrivate} onChange={setAllowPrivate} label="允许私有网段" />

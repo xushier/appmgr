@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, Header, HTTPException, status
@@ -11,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from ..models import App, AppTag, Artifact, File, Tag, User
 from ..schemas import ArtifactCreate, ArtifactPatch, BatchIn
-from ..config import get_settings
 from ..security import permissions_for
 from ..services import ai, organizer, settings_service, storage, trash
 from ..services.jobs import enqueue
@@ -163,15 +161,24 @@ def ai_recognize(
     if not config.get("enabled"):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="AI 未启用")
     file = _file_of(session, artifact)
-    meta = {"artifact": artifact.display_name, "file": file.path if file else None}
-    icon_b64 = None
     app = session.get(App, artifact.app_id)
-    if app and app.icon_path and config.get("use_icon"):
-        path = get_settings().icons_dir / app.icon_path
-        if path.exists():
-            icon_b64 = base64.b64encode(path.read_bytes()).decode()
+    tags: list[str] = []
+    if app is not None:
+        tags = sorted(
+            session.execute(
+                select(Tag.name).join(AppTag, AppTag.tag_id == Tag.id).where(AppTag.app_id == app.id)
+            ).scalars()
+        )
+    meta = {
+        "app": app.name if app else None,
+        "developer": app.developer if app else None,
+        "category": app.app_group if app else None,
+        "tags": tags,
+        "artifact": artifact.display_name,
+        "file": file.path if file else None,
+    }
     try:
-        suggestion = ai.recognize(config, meta, icon_b64)
+        suggestion = ai.recognize(config, meta)
     except ai.TargetBlocked as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"ai_target_blocked: {exc}") from exc
     except ai.AITimeout as exc:
