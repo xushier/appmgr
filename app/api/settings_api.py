@@ -74,6 +74,8 @@ def ai_test(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"ai_target_blocked: {exc}") from exc
     try:
         result = ai.recognize({**config, "enabled": True}, {"test": True}, None)
+    except ai.AITimeout as exc:
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"ai_unreachable: {exc}") from exc
     return {"ok": True, "sample": result}
@@ -104,6 +106,8 @@ def ai_models(
         models = ai.list_models(config)
     except ai.TargetBlocked as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"ai_target_blocked: {exc}") from exc
+    except ai.AITimeout as exc:
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
     except httpx.HTTPStatusError as exc:
         raise HTTPException(
             status.HTTP_502_BAD_GATEWAY,

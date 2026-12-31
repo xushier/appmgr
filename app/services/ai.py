@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import base64
+import io
 import ipaddress
 import json
-import re
 import logging
+import re
 import socket
+import threading
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -45,9 +49,53 @@ PRIVATE_NETS = [
     ipaddress.ip_network("fe80::/10"),
 ]
 
+# 发图给模型前把图标压到 ≤128px 的 PNG：原始图标最大 1024px（.icns 1.8MB → base64 2.5MB），
+# 视觉模型的预处理还慢，等于把一次 2~3 秒的请求拖成几十秒。
+ICON_MAX_SIDE = 128
+
+_dns_cache: dict[str, tuple[float, list[str]]] = {}
+_DNS_TTL = 300.0
+
 
 class TargetBlocked(ValueError):
     pass
+
+
+class AITimeout(RuntimeError):
+    """AI 请求超时（连接不上 / 等待响应超时）。"""
+
+
+def _resolve(hostname: str, port: int) -> list[str]:
+    """带缓存的解析，并给 DNS 一个上限。
+
+    socket.getaddrinfo 本身没有超时：NAS 容器里 DNS 不通时，glibc 会重试好几次，
+    一次调用可能卡十几秒。这里放到守护线程里等最多 5 秒，超时就报「域名解析超时」。
+    """
+    key = f"{hostname}:{port}"
+    now = time.monotonic()
+    hit = _dns_cache.get(key)
+    if hit and now - hit[0] < _DNS_TTL:
+        return hit[1]
+
+    outcome: dict[str, Any] = {}
+
+    def lookup() -> None:
+        try:
+            outcome["infos"] = socket.getaddrinfo(hostname, port)
+        except Exception as exc:  # noqa: BLE001
+            outcome["error"] = exc
+
+    worker = threading.Thread(target=lookup, name="ai-dns", daemon=True)
+    worker.start()
+    worker.join(timeout=5.0)
+    if worker.is_alive():
+        raise socket.gaierror(f"DNS 解析超时（5 秒）: {hostname}")
+    if "error" in outcome:
+        raise outcome["error"]
+    infos = outcome.get("infos") or []
+    addresses = [info[4][0] for info in infos]
+    _dns_cache[key] = (now, addresses)
+    return addresses
 
 
 def _is_blocked(ip: ipaddress._BaseAddress) -> bool:
@@ -65,16 +113,40 @@ def validate_target(url: str, *, allow_private: bool | None = None) -> str:
         raise TargetBlocked("缺少主机名")
     allow = get_settings().ai_allow_private if allow_private is None else allow_private
     try:
-        infos = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+        addresses = _resolve(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
     except socket.gaierror as exc:
         raise TargetBlocked(f"域名解析失败: {exc}") from exc
     if allow:
         return url
-    for info in infos:
-        ip = ipaddress.ip_address(info[4][0])
+    for address in addresses:
+        ip = ipaddress.ip_address(address)
         if _is_blocked(ip):
-            raise TargetBlocked(f"目标地址位于私有/保留网段: {info[4][0]}")
+            raise TargetBlocked(f"目标地址位于私有/保留网段: {address}")
     return url
+
+
+def shrink_icon(icon_b64: str, limit: int = ICON_MAX_SIDE) -> str:
+    """把 base64 图标压成 ≤limit px 的 PNG。
+
+    图标可能是 1024px 的 .icns / .ico / .webp，原样 base64 内联有 1~2.5MB，
+    请求体和视觉模型预处理都会很慢；压到 128px 只有几 KB，分类/识别用不到更大。
+    没有 Pillow 或解码失败就原样返回，不影响主流程。
+    """
+    if not icon_b64:
+        return icon_b64
+    try:
+        from PIL import Image
+
+        raw = base64.b64decode(icon_b64)
+        with Image.open(io.BytesIO(raw)) as image:
+            image.load()
+            frame = image.convert("RGBA")
+            frame.thumbnail((limit, limit), Image.LANCZOS)
+            out = io.BytesIO()
+            frame.save(out, format="PNG", optimize=True)
+        return base64.b64encode(out.getvalue()).decode()
+    except Exception:  # noqa: BLE001 - 压缩失败就用原图
+        return icon_b64
 
 
 def _clean_payload(raw: str) -> dict[str, Any]:
@@ -114,11 +186,45 @@ def _clean_payload(raw: str) -> dict[str, Any]:
     return cleaned
 
 
+_RECOGNIZE_PROMPT = (
+    "你是软件安装包识别助手。根据给出的一条文件名与解析结果，推断这个安装包的软件信息。\n"
+    "只输出一个 JSON 对象，不要解释、不要 Markdown 代码块。字段：\n"
+    '- "app_name": 软件名（如 "7-Zip"、"Visual Studio Code"）\n'
+    '- "developer": 开发商 / 公司名\n'
+    '- "version": 版本号（仅数字与点，如 "24.09"）\n'
+    '- "platform": windows | macos | linux | android | ios 之一\n'
+    '- "arch": x64 | x86 | arm64 | armv7 | universal 之一\n'
+    '- "category": official_installer | official_portable | third_party_portable | cracked | '
+    "plugin | skin | auxiliary | other 之一\n"
+    '- "item_name": 插件/皮肤/辅助的名称（其它类别填 null）\n'
+    '- "credit": 破解者 / 修改者；"origin": 第三方来源；"variant": 变体；"note": 一句话备注\n'
+    '- "confidence": 0~1，对本次判断的把握\n'
+    "没有把握的字段填 null；不确定的不要编造。\n"
+)
+
+
 def build_prompt(meta: dict[str, Any]) -> str:
-    return (
-        "你是软件安装包识别助手。根据下列信息推断软件元数据，只输出 JSON，不要解释。\n"
-        f"文件名与解析结果：{json.dumps(meta, ensure_ascii=False)}"
-    )
+    return f"{_RECOGNIZE_PROMPT}待识别信息：{json.dumps(meta, ensure_ascii=False)}"
+
+
+def _post_json(url: str, headers: dict[str, str], payload: dict[str, Any], timeout: float, label: str) -> httpx.Response:
+    """统一的 POST：连接超时单独收紧（最多 10s），超时给出能看懂的中文错误。"""
+    limits = httpx.Timeout(timeout, connect=min(timeout, 10.0))
+    started = time.monotonic()
+    try:
+        with httpx.Client(timeout=limits, follow_redirects=False) as client:
+            response = client.post(url, headers=headers, json=payload)
+    except httpx.ConnectTimeout as exc:
+        raise AITimeout(
+            f"连接 {urlparse(url).hostname} 超时：10 秒内没连上（网络不可达，或该地址需要代理）"
+        ) from exc
+    except httpx.TimeoutException as exc:
+        raise AITimeout(f"{label}：等待响应超过 {timeout:.0f} 秒仍未返回（模型可能太慢，可在设置里调大超时）") from exc
+    except httpx.HTTPError as exc:
+        raise RuntimeError(f"请求 {urlparse(url).hostname} 失败: {exc}") from exc
+    elapsed = time.monotonic() - started
+    log.info("%s：HTTP %s，用时 %.2fs（%s）", label, response.status_code, elapsed, urlparse(url).hostname)
+    return response
 
 
 def recognize(
@@ -143,50 +249,55 @@ def recognize(
     timeout = float(config.get("timeout") or 60)
     prompt = prompt_override or config.get("prompt") or build_prompt(meta)
     protocol = config.get("protocol") or "openai"
+    if icon_b64 and config.get("use_icon"):
+        icon_b64 = shrink_icon(icon_b64)
 
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-        if protocol == "anthropic":
-            content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
-            if icon_b64 and config.get("use_icon"):
-                content.append(
-                    {
-                        "type": "image",
-                        "source": {"type": "base64", "media_type": "image/png", "data": icon_b64},
-                    }
-                )
-            resp = client.post(
-                f"{base_url}/v1/messages",
-                headers={
-                    "x-api-key": key,
-                    "anthropic-version": "2023-06-01",
-                    "content-type": "application/json",
-                },
-                json={"model": model, "max_tokens": 512, "messages": [{"role": "user", "content": content}]},
-            )
-            resp.raise_for_status()
-            text = resp.json()["content"][0]["text"]
-        else:
-            message: dict[str, Any] = {"role": "user", "content": prompt}
-            if icon_b64 and config.get("use_icon"):
-                message = {
-                    "role": "user",
-                    "content": [
-                        {"type": "text", "text": prompt},
-                        {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{icon_b64}"}},
-                    ],
+    if protocol == "anthropic":
+        content: list[dict[str, Any]] = [{"type": "text", "text": prompt}]
+        if icon_b64:
+            content.append(
+                {
+                    "type": "image",
+                    "source": {"type": "base64", "media_type": "image/png", "data": icon_b64},
                 }
-            resp = client.post(
-                f"{base_url}/chat/completions",
-                headers={"Authorization": f"Bearer {key}", "content-type": "application/json"},
-                json={
-                    "model": model,
-                    "messages": [message],
-                    "response_format": {"type": "json_object"},
-                    "temperature": 0.1,
-                },
             )
-            resp.raise_for_status()
-            text = resp.json()["choices"][0]["message"]["content"]
+        resp = _post_json(
+            f"{base_url}/v1/messages",
+            headers={
+                "x-api-key": key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            payload={"model": model, "max_tokens": 512, "messages": [{"role": "user", "content": content}]},
+            timeout=timeout,
+            label=f"AI 识别（{model}）",
+        )
+        resp.raise_for_status()
+        text = resp.json()["content"][0]["text"]
+    else:
+        message: dict[str, Any] = {"role": "user", "content": prompt}
+        if icon_b64:
+            message = {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompt},
+                    {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{icon_b64}"}},
+                ],
+            }
+        resp = _post_json(
+            f"{base_url}/chat/completions",
+            headers={"Authorization": f"Bearer {key}", "content-type": "application/json"},
+            payload={
+                "model": model,
+                "messages": [message],
+                "response_format": {"type": "json_object"},
+                "temperature": 0.1,
+            },
+            timeout=timeout,
+            label=f"AI 识别（{model}）",
+        )
+        resp.raise_for_status()
+        text = resp.json()["choices"][0]["message"]["content"]
 
     return _clean_payload(text)
 
@@ -219,10 +330,16 @@ def list_models(config: dict[str, Any]) -> list[dict[str, Any]]:
         url = f"{base_url}/models"
         headers = {"Authorization": f"Bearer {key}"}
 
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
-        resp = client.get(url, headers=headers)
-        resp.raise_for_status()
-        payload = resp.json()
+    limits = httpx.Timeout(timeout, connect=min(timeout, 10.0))
+    try:
+        with httpx.Client(timeout=limits, follow_redirects=False) as client:
+            resp = client.get(url, headers=headers)
+    except httpx.ConnectTimeout as exc:
+        raise AITimeout("连接服务商超时：10 秒内没连上（网络不可达，或该地址需要代理）") from exc
+    except httpx.TimeoutException as exc:
+        raise AITimeout(f"读取模型列表超时（{timeout:.0f}s）") from exc
+    resp.raise_for_status()
+    payload = resp.json()
 
     rows = payload.get("data") or payload.get("models") or []
     models: list[dict[str, Any]] = []
@@ -263,7 +380,7 @@ def build_classify_prompt(
         "1. category 只输出一个最契合的分类名；实在判断不了就输出「其他」。\n"
         "2. tags 输出 1 到 3 个中文短词，描述软件用途或功能（例如：下载器、卸载器、相册、录屏）；"
         "不要重复，不要和分类同名；优先使用参考标签里的词，没有合适的再自己概括（每个不超过 8 个字）。\n"
-        "3. 只输出 JSON，不要解释、不要代码块，格式："
+        "3. 只输出 JSON，不要解释、不要思考过程、不要代码块，格式："
         '{"category": "分类名", "tags": ["标签1", "标签2"]}'
     )
 

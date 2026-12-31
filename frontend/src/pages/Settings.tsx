@@ -571,6 +571,7 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
   const [useIcon, setUseIcon] = useState(Boolean(initial.use_icon))
   const [allowPrivate, setAllowPrivate] = useState(Boolean(initial.allow_private_network))
   const [autoClassify, setAutoClassify] = useState(initial.auto_classify !== false)
+  const [timeout, setTimeout] = useState(String(initial.timeout ?? 60))
   const [models, setModels] = useState<{ id: string; label: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [testing, setTesting] = useState(false)
@@ -587,6 +588,7 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
         use_icon: useIcon,
         allow_private_network: allowPrivate,
         auto_classify: autoClassify,
+        timeout: Math.max(5, Math.min(300, Number(timeout) || 60)),
       }
       if (apiKey) payload.api_key = apiKey
       const result = await api.put<{ groups: SettingsGroups }>('/settings', { values: { ai: payload } })
@@ -677,7 +679,21 @@ function AiPanel({ initial, onSaved }: { initial: Record<string, unknown>; onSav
             <RefreshCw className="h-3 w-3" /> 读取模型列表
           </Button>
         </div>
-        <Input value={model} onChange={(event) => setModel(event.target.value)} placeholder="gpt-4o-mini" className="font-mono text-[12.5px]" />
+        <div className="flex gap-2">
+          <Input value={model} onChange={(event) => setModel(event.target.value)} placeholder="gpt-4o-mini" className="font-mono text-[12.5px]" />
+          <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-muted" title="等待模型响应的最长时间（秒）；连接超时固定 10 秒">
+            超时
+            <Input
+              type="number"
+              min={5}
+              max={300}
+              value={timeout}
+              onChange={(event) => setTimeout(event.target.value)}
+              className="w-[68px] text-center"
+            />
+            秒
+          </label>
+        </div>
         {models.length > 0 && (
           <div className="mt-1.5 max-h-32 overflow-y-auto">
             <Segmented

@@ -484,6 +484,8 @@ def ai_classify(
         )
     except ai.TargetBlocked as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail=f"ai_target_blocked: {exc}") from exc
+    except ai.AITimeout as exc:
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, detail=str(exc)) from exc
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail=f"ai_unreachable: {exc}") from exc
     return {
