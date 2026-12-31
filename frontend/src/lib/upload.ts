@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import { sha256HexBytes } from '@/lib/sha256'
 
 /** 分片上传：8 MiB 一片、同时 2 片，支持进度回调与取消。 */
 const CHUNK_SIZE = 8 * 1024 * 1024
@@ -17,11 +18,23 @@ export interface UploadResult {
   sha256: string
 }
 
+/**
+ * 分片校验和。
+ *
+ * 优先用 WebCrypto；但它只在安全上下文（https / localhost）里存在——
+ * 用 NAS 的局域网地址走 http 访问时 `crypto.subtle` 是 undefined，
+ * 直接调用会报 "Cannot read properties of undefined (reading 'digest')"。
+ * 这时退回纯 JS 实现（同样的 SHA-256）。
+ */
 async function sha256Hex(data: ArrayBuffer): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', data)
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, '0'))
-    .join('')
+  const subtle = globalThis.crypto?.subtle
+  if (subtle?.digest) {
+    const digest = await subtle.digest('SHA-256', data)
+    return Array.from(new Uint8Array(digest))
+      .map((byte) => byte.toString(16).padStart(2, '0'))
+      .join('')
+  }
+  return sha256HexBytes(new Uint8Array(data))
 }
 
 export async function uploadFile(
