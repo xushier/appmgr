@@ -1,5 +1,7 @@
 # App Manager v0.2 —— 骨架实现
 
+[![docker](https://github.com/xushier/appmgr/actions/workflows/docker.yml/badge.svg)](https://github.com/xushier/appmgr/actions/workflows/docker.yml)
+
 自托管 NAS 软件库管理服务。本仓库对应 `docs/design-v0.2.md` 的实现，**M1 骨架 + 全部 P0 修订 + 可低成本落地的 P1 项**已经跑通，测试覆盖了其中风险最高的部分。
 
 ```
@@ -112,6 +114,9 @@ node frontend/scripts/shot.mjs   # 需要本机 Chrome
 
 ```bash
 python -m pip install -r requirements-base.txt -r requirements-dev.txt
+
+# 前端的构建产物（app/static）不进仓库，本地要先构建一次
+cd frontend && npm ci && npm run build && cd ..
 
 # Windows 示例（Linux 用 /data 即可）
 export APP_DATA_DIR="$PWD/.devdata"
