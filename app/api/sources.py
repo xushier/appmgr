@@ -32,7 +32,8 @@ def list_sources(
     return {
         "items": items,
         "mount_root": str(get_settings().mount_root),
-        "trash_in_sync_scope": storage.sync_scope(".").get("Z", False) and storage.sync_scope(".").get("inbox", False),
+        "trash_in_sync_scope": storage.sync_scope(".").get("library", False)
+        and storage.sync_scope(".").get("inbox", False),
     }
 
 
@@ -140,7 +141,6 @@ def storage_status(
             "db": str(settings.db_dir),
             "tmp": str(settings.tmp_dir),
             "icons": str(settings.icons_dir),
-            "meta": str(settings.meta_dir),
         },
         "writable": storage.writable(),
         "mount_writable": storage.mount_writable(),

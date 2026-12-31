@@ -581,7 +581,7 @@ def meta_options(
         "archs": ["x64", "x86", "arm64", "armv7", "universal"],
         "channels": ["stable", "beta", "other"],
         "placeholders": [
-            "{app}", "{developer}", "{app_group}", "{version}", "{platform}", "{arch}",
+            "{library}", "{app}", "{developer}", "{app_group}", "{version}", "{platform}", "{arch}",
             "{item}", "{category}", "{credit}", "{origin}", "{variant}", "{note}",
             "{ext}", "{ext_dot}", "{year}",
         ],

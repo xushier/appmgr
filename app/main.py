@@ -15,7 +15,7 @@ from .api import api_router
 from .config import get_settings
 from .db import configure, session_scope
 from .models import utcnow
-from .services import logbuffer, storage
+from .services import legacy_dirs, logbuffer, storage
 from .services.jobs import requeue_stale, run_forever
 
 log = logging.getLogger(__name__)
@@ -133,8 +133,6 @@ def create_app(*, run_worker: bool | None = None, migrate: bool | None = None) -
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        storage.ensure_layout()
-        storage.probe_hardlink(force=True)
         do_migrate = settings.auto_migrate if migrate is None else migrate
         if do_migrate:
             try:
@@ -144,6 +142,20 @@ def create_app(*, run_worker: bool | None = None, migrate: bool | None = None) -
             except Exception as exc:  # noqa: BLE001
                 log.error("数据库迁移失败: %s", exc)
                 app.state.migration_failed = str(exc)
+            # alembic 的 fileConfig 会把 root logger 的 handler 清掉、级别压回 WARNING，
+            # 迁移完要重新装一次环形缓冲，否则系统日志页收不到后面的日志。
+            logbuffer.install(logging.INFO)
+
+        # 旧版默认受管目录名一次性改名（inbox→待整理、Z→软件库）。
+        # 必须在 ensure_layout 之前：一旦新目录被建出来，改名就会被跳过。
+        try:
+            with session_scope() as session:
+                legacy_dirs.rename_legacy_dirs(session)
+        except Exception as exc:  # noqa: BLE001 - 迁移失败不阻断启动
+            log.warning("旧目录名迁移失败: %s", exc)
+
+        storage.ensure_layout()
+        storage.probe_hardlink(force=True)
         from .services import handlers  # noqa: F401 - 无论是否启动 worker 都要注册 handler
 
         with session_scope() as session:

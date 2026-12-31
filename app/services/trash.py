@@ -66,7 +66,7 @@ def restore_artifact(
     actor_id: int | None = None,
     job_id: int | None = None,
 ) -> Operation:
-    """按最近的 trash 记录反向恢复；冲突则落到 inbox/。"""
+    """按最近的 trash 记录反向恢复；冲突则落到「待整理」目录。"""
     op = session.execute(
         select(Operation)
         .where(

@@ -26,7 +26,7 @@ export interface SetupStatus {
   layout: Record<string, string>
   mount_writable: boolean
   schema_revision: string | null
-  sync_scope: { inbox: boolean; Z: boolean }
+  sync_scope: { inbox: boolean; library: boolean }
   trash_retention_days: number
 }
 
@@ -199,7 +199,7 @@ export interface Source {
   last_scan_at: string | null
   last_watch_at: string | null
   pending_candidates: number
-  sync_scope: { inbox: boolean; Z: boolean }
+  sync_scope: { inbox: boolean; library: boolean }
 }
 
 export interface StorageStatus {
@@ -208,7 +208,7 @@ export interface StorageStatus {
   writable: boolean
   mount_writable: boolean
   disk: { total: number; used: number; free: number }
-  sync_scope: { inbox: boolean; Z: boolean }
+  sync_scope: { inbox: boolean; library: boolean }
   trash_mode: 'hardlink' | 'move'
   schema_revision: string | null
 }
@@ -292,7 +292,7 @@ export const JOB_LABELS: Record<string, string> = {
   scan_inbox: '扫描待整理',
   scan_source: '扫描来源',
   reconcile_library: '对账',
-  import_library: '导入 Z',
+  import_library: '导入软件库',
   parse_file: '解析文件',
   rename_artifact: '重命名',
   organize_artifact: '整理',

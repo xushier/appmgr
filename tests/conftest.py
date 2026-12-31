@@ -21,6 +21,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("APP_PARSER_SUBPROCESS", "0")
     monkeypatch.setenv("APP_AUTO_MIGRATE", "0")
     monkeypatch.setenv("APP_MIGRATION_BACKUP", "0")
+    # 测试里固定用旧目录名（inbox / Z）：既让断言保持可读，也顺带覆盖「自定义目录名」这条路径。
+    # 默认名（待整理 / 软件库）另见 tests/test_layout_names.py。
+    monkeypatch.setenv("APP_INBOX_DIR", "inbox")
+    monkeypatch.setenv("APP_LIBRARY_DIR", "Z")
 
     from app import config, db
     from app.models import Base

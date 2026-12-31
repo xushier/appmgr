@@ -52,8 +52,8 @@ def test_validate_source_path_missing(env):
 
 def test_sync_scope(env):
     (env["mount"] / "software").mkdir(parents=True, exist_ok=True)
-    assert storage.sync_scope(".") == {"inbox": True, "Z": True}
-    assert storage.sync_scope("software") == {"inbox": False, "Z": False}
+    assert storage.sync_scope(".") == {"inbox": True, "library": True}
+    assert storage.sync_scope("software") == {"inbox": False, "library": False}
 
 
 def test_scan_excludes_only_when_inside(env):

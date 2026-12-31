@@ -86,7 +86,6 @@ def ensure_layout() -> dict[str, bool]:
         settings.tmp_dir,
         settings.upload_tmp_dir,
         settings.icons_dir,
-        settings.meta_dir,
         settings.inbox_dir,
         settings.library_dir,
         settings.trash_dir,
@@ -125,13 +124,18 @@ def mount_writable() -> bool:
 
 
 def sync_scope(source_path: str) -> dict[str, bool]:
-    """判断受管目录是否位于某个来源的同步范围内。"""
+    """判断受管目录是否位于某个来源的同步范围内。
+
+    key 用角色名（inbox = 待整理、library = 软件库），不是目录名——
+    目录名可以按 APP_INBOX_DIR / APP_LIBRARY_DIR 改。
+    """
     base = root()
     src = (base / PurePosixPath(source_path)).resolve(strict=False)
-    result = {}
-    for name, directory in (("inbox", get_settings().inbox_dir), ("Z", get_settings().library_dir)):
-        result[name] = _is_inside(directory, src) or directory == src
-    return result
+    settings = get_settings()
+    return {
+        "inbox": _is_inside(settings.inbox_dir, src) or settings.inbox_dir == src,
+        "library": _is_inside(settings.library_dir, src) or settings.library_dir == src,
+    }
 
 
 def scan_excludes(source_path: str) -> list[Path]:

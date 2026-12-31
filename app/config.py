@@ -86,10 +86,6 @@ class Settings:
         return self.data_dir / "icons"
 
     @property
-    def meta_dir(self) -> Path:
-        return self.data_dir / "meta"
-
-    @property
     def inbox_dir(self) -> Path:
         return self.mount_root / self.inbox_name
 
@@ -146,8 +142,8 @@ def load() -> Settings:
     return Settings(
         mount_root=mount_root,
         data_dir=data_dir,
-        inbox_name=_dir_name("APP_INBOX_DIR", "inbox"),
-        library_name=_dir_name("APP_LIBRARY_DIR", "Z"),
+        inbox_name=_dir_name("APP_INBOX_DIR", "待整理"),
+        library_name=_dir_name("APP_LIBRARY_DIR", "软件库"),
         internal_name=_dir_name("APP_INTERNAL_DIR", ".appmanager"),
         db_url=db_url,
         secret_key=secret,

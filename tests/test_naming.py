@@ -67,8 +67,9 @@ def test_app_root_dedup_uses_developer_not_id():
     first = naming.app_root("Foo", None, "Acme", set())
     second = naming.app_root("Foo", None, "Acme", {first})
     third = naming.app_root("Foo", None, "Acme", {first, second})
-    assert first == "Z/Foo"
-    assert second.startswith("Z/Foo")
+    # 默认软件库目录名是「软件库」（见 app/config.py）
+    assert first == "软件库/Foo"
+    assert second.startswith("软件库/Foo")
     assert "Acme" in second
     assert third.endswith("(2)")
 

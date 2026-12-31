@@ -83,17 +83,16 @@ export function copyText(text: string): Promise<void> {
   return Promise.resolve()
 }
 /**
- * 路径显示：把内部目录名换成人话。
- * inbox → 待整理，Z → 软件库；其余原样。
+ * 路径显示：受管目录名统一成界面用词。
+ * 默认目录名已是 待整理 / 软件库；这里额外兼容旧版（inbox / Z）。
  */
 export function displayPath(path: string | null | undefined): string {
   if (!path) return '-'
   const normalized = path.replace(/\\/g, '/')
-  if (normalized === 'inbox') return '待整理'
-  if (normalized.startsWith('inbox/')) return `待整理/${normalized.slice(6)}`
-  if (normalized === 'Z') return '软件库'
-  if (normalized.startsWith('Z/')) return `软件库/${normalized.slice(2)}`
-  return normalized
+  const alias: Record<string, string> = { inbox: '待整理', Z: '软件库' }
+  const [head, ...rest] = normalized.split('/')
+  const mapped = alias[head] ?? head
+  return rest.length ? `${mapped}/${rest.join('/')}` : mapped
 }
 
 /** 只取路径末尾两段，日志里阅读更舒服 */

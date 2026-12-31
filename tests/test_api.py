@@ -67,7 +67,7 @@ def test_source_path_validation_api(client, admin):
     sub.mkdir(parents=True, exist_ok=True)
     resp = client.post("/api/sources", json={"name": "ok", "path": "software"})
     assert resp.status_code == 201, resp.text
-    assert resp.json()["sync_scope"] == {"inbox": False, "Z": False}
+    assert resp.json()["sync_scope"] == {"inbox": False, "library": False}
 
 
 def test_scan_requires_permission(client, admin):

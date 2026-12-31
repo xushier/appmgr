@@ -67,7 +67,7 @@ export function Login() {
               变成一个能检索的软件库。
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              扫描同步目录，解析版本与图标，按模板整理进 Z 目录。
+              扫描同步目录，解析版本与图标，按模板整理进软件库。
               全流程可审计、可回滚、可分享。
             </p>
             <div className="mt-8 grid grid-cols-2 gap-3">

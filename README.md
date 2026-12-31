@@ -38,7 +38,7 @@
 ### 未实现（按里程碑排在后面）
 
 - 前端未做：虚拟滚动（数据量大时才需要）、批量勾选操作、SSE 前端订阅（当前任务中心是 3 秒轮询）、AI 建议一键应用。
-- 界面上不再展示受管目录/同步范围等信息（`inbox/Z` 文案已从 UI 移除，后端判定逻辑保留）。
+- 界面上不再展示受管目录/同步范围等信息（受管目录统一叫 `待整理` / `软件库`，后端判定逻辑保留）。
 - `.7z` / `.pkg` 仍需系统里有 `7z`（镜像里已装）；其余格式零外部依赖。
 - 少数 `msi` 会把流名做 MSI 私有压缩编码（如 162MB 的 inkscape），此时读不到 `Property` 表；`SummaryInformation` 也被加密的包只能回落文件名——有意降级，不写垃圾数据。
 - 非 UDIF 的旧式 dmg（如某些 `xclient.info` 重打包）解不开，回落文件名。
@@ -150,13 +150,13 @@ python -m app.worker
 
 ## 4.5 目录与挂载
 
-三个受管目录（`inbox` / `Z` / `.appmanager`）的作用、两个挂载点的分工、以及**怎么改名字**，
+三个受管目录（`待整理` / `软件库` / `.appmanager`）的作用、两个挂载点的分工、以及**怎么改名字**，
 见 [`docs/storage-layout.md`](docs/storage-layout.md)。一句话版：
 
 - `/data/mount` 放你的软件（含三个受管目录），整理/重命名必须和它同盘才能原子移动；
 - `/data` 放数据库、图标、备份、上传临时区，**不能和 `/data/mount` 是父子目录**；
-- `inbox` 落文件即入库、`Z` 只出不进、来源目录只读，三者边界由程序强制；
-- 改名用 `APP_INBOX_DIR` / `APP_LIBRARY_DIR` / `APP_INTERNAL_DIR`。
+- `待整理` 落文件即入库、`软件库` 只出不进、来源目录只读，三者边界由程序强制；
+- 改名用 `APP_INBOX_DIR` / `APP_LIBRARY_DIR` / `APP_INTERNAL_DIR`；v0.2.0 的老目录 `inbox` / `Z` 启动时自动改名迁移。
 
 ---
 
@@ -230,12 +230,13 @@ python -m pytest tests/test_organizer.py -v   # 两阶段与收敛
 
 | 测试 | 覆盖 |
 | --- | --- |
-| `test_storage.py` | P0-3：`..`/绝对路径/符号链接父目录/来源指向 `inbox`·`Z` |
+| `test_storage.py` | P0-3：`..`/绝对路径/符号链接父目录/来源指向受管目录 |
 | `test_jobs.py` | P0-2：同一任务不被双认领、`available_at` 生效、租约回收、退避与上限、未知类型失败 |
 | `test_organizer.py` | P0-4：移动+落库、**移动完成但未提交 → reconcile 补完**、只记账未动盘 → 补偿、缺失标记 |
 | `test_scanner.py` | 去重只在有哈希时生效、受管目录/隐藏目录/软链目录跳过、聚合重算 |
 | `test_migrations.py` | P0-1：`upgrade` 建全表、可重复执行、部分唯一索引、备份保留 3 份 |
-| `test_api.py` | 改密后旧 token 401、隐藏 App 404、上传分片哈希、Range 下载、分享**同一 ticket 只计一次**、整理落 `Z/`、回收站往返 |
+| `test_api.py` | 改密后旧 token 401、隐藏 App 404、上传分片哈希、Range 下载、分享**同一 ticket 只计一次**、整理落 `软件库/`、回收站往返 |
+| `test_layout_names.py` | 默认受管目录名（待整理/软件库）、`{library}` 模板、旧目录自动改名 + 路径重写、env 指定时不改 |
 
 ## 7. 目录结构
 

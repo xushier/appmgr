@@ -42,7 +42,8 @@ DEFAULT_DIR_TEMPLATES: dict[str, str] = {
     "other": "其他",
 }
 
-APP_ROOT_TEMPLATE = "Z/{app_group?}/{app}"
+# 软件库的根模板：{library} 取自当前配置的软件库目录名（默认 软件库）
+APP_ROOT_TEMPLATE = "{library}/{app_group?}/{app}"
 
 
 def normalize_name(name: str) -> str:
@@ -168,6 +169,13 @@ def render_path_template(template: str, context: dict[str, str | None]) -> str:
     return "/".join(segments)
 
 
+def _library_name() -> str:
+    """当前配置的软件库目录名（APP_LIBRARY_DIR，默认「软件库」）。"""
+    from ..config import get_settings
+
+    return get_settings().library_name
+
+
 def app_root(
     app_name: str,
     app_group: str | None,
@@ -176,9 +184,14 @@ def app_root(
     template: str | None = None,
 ) -> str:
     """App 根目录，见 §6.2：同名冲突用开发者短名 + 序号。"""
-    ctx = {"app": sanitize_component(app_name), "app_group": sanitize_component(app_group) if app_group else ""}
+    library = _library_name()
+    ctx = {
+        "app": sanitize_component(app_name),
+        "app_group": sanitize_component(app_group) if app_group else "",
+        "library": library,
+    }
     tpl = template or APP_ROOT_TEMPLATE
-    base = render_path_template(tpl, ctx) or f"Z/{ctx['app']}"
+    base = render_path_template(tpl, ctx) or f"{library}/{ctx['app']}"
     if base not in taken:
         return base
     tail = sanitize_component((developer or "unknown")[:12])
@@ -210,6 +223,7 @@ def build_context(
     year: int | None = None,
 ) -> dict[str, str | None]:
     return {
+        "library": _library_name(),
         "app": app_name,
         "developer": developer,
         "app_group": app_group,
@@ -229,6 +243,7 @@ def build_context(
 
 
 KNOWN_PLACEHOLDERS = {
+    "library",
     "app",
     "developer",
     "app_group",

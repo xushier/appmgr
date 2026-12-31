@@ -50,8 +50,17 @@ class RingBufferHandler(logging.Handler):
 
 
 def install(level: int = logging.INFO) -> RingBufferHandler:
-    handler = RingBufferHandler(level)
+    """挂上环形缓冲（幂等）。
+
+    注意：alembic 的 env.py 里 `fileConfig()` 会把 root logger 的 handler 清掉、
+    级别改回 WARNING —— 所以迁移执行完之后要再调一次本函数，
+    否则「系统日志」页就再也收不到日志了。
+    """
     root = logging.getLogger()
+    for existing in list(root.handlers):
+        if isinstance(existing, RingBufferHandler):
+            root.removeHandler(existing)
+    handler = RingBufferHandler(level)
     root.addHandler(handler)
     if root.level > level or root.level == logging.NOTSET:
         root.setLevel(level)

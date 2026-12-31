@@ -10,10 +10,10 @@ services:
       # 必填：openssl rand -hex 32
       APP_SECRET_KEY: "${APP_SECRET_KEY:?请设置 APP_SECRET_KEY（openssl rand -hex 32）}"
       APP_AUTO_MIGRATE: "true"
-      # 受管目录名（可改成中文，改完重启即可；详见 docs/storage-layout.md）
-      APP_INBOX_DIR: "inbox"
-      APP_LIBRARY_DIR: "Z"
-      APP_INTERNAL_DIR: ".appmanager"
+      # 受管目录名（默认即 待整理 / 软件库 / .appmanager，一般不用改；详见 docs/storage-layout.md）
+      # APP_INBOX_DIR: "待整理"
+      # APP_LIBRARY_DIR: "软件库"
+      # APP_INTERNAL_DIR: ".appmanager"
       APP_TRASH_RETENTION_DAYS: "30"
       # 改成 NAS 上拥有软件目录的用户 uid/gid（id -u / id -g）
       PUID: 1000
