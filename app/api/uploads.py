@@ -180,7 +180,7 @@ def complete_upload(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="合并后大小与声明不一致")
 
     target = storage.unique_target(settings.inbox_dir / row.file_name)
-    # 必须允许跨卷：/data/tmp 与 /data/mount 在 Docker 里是两个独立挂载，
+    # 必须允许跨卷：/data/tmp 与 /mount 在 Docker 里是两个独立挂载，
     # 同卷 rename 会抛 EXDEV；force_hash=True 时退化为复制+校验+删源。
     storage.move(assembled, target, force_hash=True)
     row.status = "done"

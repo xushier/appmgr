@@ -7,7 +7,7 @@ PUID="${PUID:-1000}"
 PGID="${PGID:-1000}"
 
 DATA_DIR="${APP_DATA_DIR:-/data}"
-MOUNT_ROOT="${APP_MOUNT_ROOT:-/data/mount}"
+MOUNT_ROOT="${APP_MOUNT_ROOT:-/mount}"
 # 三个受管目录（相对挂载根）：待整理 / 软件库 / .appmanager
 INBOX_DIR="${APP_INBOX_DIR:-待整理}"
 LIBRARY_DIR="${APP_LIBRARY_DIR:-软件库}"
@@ -23,7 +23,7 @@ if [ "$(id -u)" = "0" ]; then
 
     # 程序数据目录：db（含 backup）/ tmp / icons
     mkdir -p "$DATA_DIR/db" "$DATA_DIR/tmp" "$DATA_DIR/icons"
-    # 受管目录：只在挂载存在时创建（挂载根不存在说明用户没挂 /data/mount）
+    # 受管目录：只在挂载存在时创建（挂载根不存在说明用户没挂 /mount）
     if [ -d "$MOUNT_ROOT" ]; then
         mkdir -p "$MOUNT_ROOT/$INBOX_DIR" "$MOUNT_ROOT/$LIBRARY_DIR" "$MOUNT_ROOT/$INTERNAL_DIR"
         for dir in "$MOUNT_ROOT" "$MOUNT_ROOT/$INBOX_DIR" "$MOUNT_ROOT/$LIBRARY_DIR" "$MOUNT_ROOT/$INTERNAL_DIR"; do

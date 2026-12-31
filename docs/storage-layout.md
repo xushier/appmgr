@@ -8,24 +8,24 @@
 
 ```yaml
 volumes:
-  - /volume1/software:/data/mount     # ① 你的软件目录 → 容器里的「挂载根」
+  - /volume1/software:/mount          # ① 你的软件目录 → 容器根下的「挂载根」
   - ./appmanager-data:/data           # ② 程序自己的数据（数据库/图标/临时）
 ```
 
 | 角色 | 容器内默认路径 | 对应主机（compose 示例） | 能不能丢 |
 | --- | --- | --- | --- |
 | 程序数据 | `/data`（`APP_DATA_DIR`） | `./appmanager-data` | 丢了会丢元数据（标签、权限、分享、历史），重扫可重建大部分 |
-| 挂载根 | `/data/mount`（`APP_MOUNT_ROOT`） | `/volume1/software` | **不能丢**，这是软件本体 |
+| 挂载根 | `/mount`（`APP_MOUNT_ROOT`） | `/volume1/software` | **不能丢**，这是软件本体 |
 
-> `/data` 与 `/data/mount` 必须是两个独立挂载，不能是父子目录。
-> 只挂 `/data` 的话，挂载根会落在 `/data/mount` 里，数据库就被同步到 NAS 上了。
+> 挂载根是 `/mount`（容器根下），与 `/data` 是并列的两个目录，互相不嵌套。
+> 这样即使只挂 `/data`，数据库也不会落进软件目录被同步出去。
 
 ---
 
-## 2. 挂载根（`/data/mount`）下面有什么
+## 2. 挂载根（`/mount`）下面有什么
 
 ```
-/data/mount/                      ← 挂载根（mount_root）
+/mount/                           ← 挂载根（mount_root）
 ├── 待整理/                       ← 受管目录：上传 / 监控下载的落点
 ├── 软件库/                       ← 受管目录：整理后的归档区
 ├── .appmanager/                  ← 受管目录：内部（回收站 / 去重隔离区）
@@ -97,7 +97,7 @@ volumes:
     └── watch-<id>-…             ← 链接监控的下载临时文件
 ```
 
-这些都在 `APP_DATA_DIR` 下面，**绝对不要**挂到 `/data/mount` 里。
+这些都在 `APP_DATA_DIR` 下面，**绝对不要**挂到 `/mount` 里。
 
 ---
 
@@ -138,7 +138,7 @@ environment:
 
 | 变量 | 默认 | 作用 |
 | --- | --- | --- |
-| `APP_MOUNT_ROOT` | `/data/mount` | 用户数据挂载根（挂载点） |
+| `APP_MOUNT_ROOT` | `/mount` | 用户数据挂载根（挂载点） |
 | `APP_DATA_DIR` | `/data` | 程序数据根（db / icons / tmp） |
 | `APP_INBOX_DIR` | `待整理` | 待整理目录名（相对挂载根） |
 | `APP_LIBRARY_DIR` | `软件库` | 软件库目录名（相对挂载根） |

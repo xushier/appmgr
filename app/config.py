@@ -117,7 +117,7 @@ class Settings:
 
 def load() -> Settings:
     data_dir = Path(os.environ.get("APP_DATA_DIR") or "/data").resolve()
-    mount_root = Path(os.environ.get("APP_MOUNT_ROOT") or "/data/mount").resolve()
+    mount_root = Path(os.environ.get("APP_MOUNT_ROOT") or "/mount").resolve()
     db_url = os.environ.get("APP_DATABASE_URL") or f"sqlite:///{(data_dir / 'db' / 'appmanager.db').as_posix()}"
 
     secret = os.environ.get("APP_SECRET_KEY") or ""

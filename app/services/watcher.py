@@ -89,7 +89,7 @@ def check(session: Session, watch: LinkWatch, *, force_download: bool = False) -
                 target = settings.tmp_dir / f"watch-{watch.id}-{int(utcnow().timestamp())}-{name}"
                 size = _download(download_url, target, headers)
                 dest = _unique_inbox(name)
-                # 跨卷（/data/tmp → /data/mount/待整理）必须允许复制
+                # 跨卷（/data/tmp → /mount/待整理）必须允许复制
                 storage.move(target, dest, force_hash=True)
                 event.status = "downloaded"
                 event.download_url = download_url

@@ -45,10 +45,10 @@ COPY app ./app
 # 前端产物来自上面 node 构建阶段（本地 app/static 不进镜像，见 .dockerignore）
 COPY --from=frontend /src/app/static ./app/static
 COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
-RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data && chown -R appuser:appuser /app /data
+RUN chmod +x /usr/local/bin/entrypoint.sh && mkdir -p /data /mount && chown -R appuser:appuser /app /data /mount
 
 ENV APP_DATA_DIR=/data \
-    APP_MOUNT_ROOT=/data/mount \
+    APP_MOUNT_ROOT=/mount \
     APP_AUTO_MIGRATE=true \
     PUID=1000 \
     PGID=1000

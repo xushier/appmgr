@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 
-# ---------------- 跨卷移动（Docker 里 /data 与 /data/mount 是两个挂载） ----------------
+# ---------------- 跨卷移动（Docker 里 /data 与 /mount 是两个挂载） ----------------
 
 
 def test_upload_complete_survives_cross_device_move(client, admin, monkeypatch):

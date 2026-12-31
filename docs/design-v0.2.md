@@ -1,7 +1,7 @@
 # App Manager 详细设计
 
-> **目录名说明**：本文成稿时受管目录叫 `inbox` / `Z`；后续已统一为 `待整理` / `软件库`（`.appmanager` 不变），
-> 见 [storage-layout.md](storage-layout.md)。文中旧名仅作历史记录。
+> **目录名说明**：本文成稿时受管目录叫 `inbox` / `Z`、挂载根是 `/data/mount`；后续已把受管目录统一为 `待整理` / `软件库`
+> （`.appmanager` 不变），挂载根挪到容器根下的 `/mount`（与 `/data` 并列）。见 [storage-layout.md](storage-layout.md)。文中旧名仅作历史记录。
 
 
 自托管 NAS 软件库管理服务。扫描 Synology Drive / 飞牛同步目录，解析安装包元数据与图标，归档到统一目录结构，并提供 React Web UI 进行浏览、搜索、筛选、整理、分享与权限管理。

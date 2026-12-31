@@ -153,8 +153,8 @@ python -m app.worker
 三个受管目录（`待整理` / `软件库` / `.appmanager`）的作用、两个挂载点的分工、以及**怎么改名字**，
 见 [`docs/storage-layout.md`](docs/storage-layout.md)。一句话版：
 
-- `/data/mount` 放你的软件（含三个受管目录），整理/重命名必须和它同盘才能原子移动；
-- `/data` 放数据库、图标、备份、上传临时区，**不能和 `/data/mount` 是父子目录**；
+- `/mount` 放你的软件（含三个受管目录，容器根下，与 `/data` 并列），整理/重命名必须和它同盘才能原子移动；
+- `/data` 放数据库、图标、备份、上传临时区（与 `/mount` 是两个独立挂载）；
 - `待整理` 落文件即入库、`软件库` 只出不进、来源目录只读，三者边界由程序强制；
 - 改名用 `APP_INBOX_DIR` / `APP_LIBRARY_DIR` / `APP_INTERNAL_DIR`；v0.2.0 的老目录 `inbox` / `Z` 启动时自动改名迁移。
 
@@ -178,7 +178,7 @@ docker compose up -d
 # 访问 http://<nas>:8080
 ```
 
-`/data`（元数据、备份、图标）与 `/data/mount`（用户软件目录）必须是两个挂载；`appmanager-data` 必须持久化，换机迁移靠它。
+`/data`（元数据、备份、图标）与 `/mount`（用户软件目录，容器根下）必须是两个挂载；`appmanager-data` 必须持久化，换机迁移靠它。
 
 想从源码自己构建：`docker build -t app-manager:local .`（多阶段构建，Node 阶段编前端 → Python 运行镜像）。
 

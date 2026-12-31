@@ -20,8 +20,8 @@ services:
       PGID: 1000
       TZ: Asia/Shanghai
     volumes:
-      # 用户软件目录（与 /data 必须是不同挂载）
-      - /volume1/software:/data/mount
+      # 你的软件目录 → 容器根下的 /mount（与 /data 是两个独立挂载）
+      - /volume1/software:/mount
       # 元数据 / 备份 / 图标 / 临时：必须持久化
       - ./appmanager-data:/data
     restart: unless-stopped

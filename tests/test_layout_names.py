@@ -150,3 +150,22 @@ def test_env_pinned_names_are_not_migrated(bare_env, monkeypatch):
         assert (mount / "inbox").exists() and (mount / "Z").exists()
     finally:
         session.close()
+
+
+def test_default_mount_root_is_beside_data_dir(monkeypatch):
+    """挂载根默认在容器根下（/mount），不在 /data 里面。"""
+    monkeypatch.delenv("APP_MOUNT_ROOT", raising=False)
+    monkeypatch.delenv("APP_DATA_DIR", raising=False)
+    monkeypatch.setenv("APP_SECRET_KEY", "test-secret-key-for-mount-root")
+
+    from app import config
+
+    config.reset()
+    settings = config.load()
+    try:
+        assert settings.mount_root.name == "mount"
+        assert settings.data_dir.name == "data"
+        assert settings.data_dir not in settings.mount_root.parents
+        assert settings.mount_root not in settings.data_dir.parents
+    finally:
+        config.reset()
