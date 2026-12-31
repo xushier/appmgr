@@ -1,0 +1,5 @@
+# 解析依赖：与 F 盘项目一致，缺失时自动退回内置标准库实现
+pefile>=2024.8.26
+pyaxmlparser>=0.3.28
+pillow>=10.0
+# msitools(msiinfo) 与 p7zip 是系统级依赖，见 Dockerfile

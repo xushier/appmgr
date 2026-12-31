@@ -1,0 +1,96 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: 220 20% 97%;
+  --panel: 0 0% 100%;
+  --elevated: 220 18% 99%;
+  --line: 220 16% 89%;
+  --ink: 222 32% 12%;
+  --muted: 220 12% 38%;
+  --accent: 220 78% 52%;
+  --accent-ink: 0 0% 100%;
+  --ok: 145 62% 36%;
+  --warn: 35 82% 42%;
+  --err: 0 68% 50%;
+  --shadow: 220 40% 20%;
+  /* 卡片内图标颜色的渗透强度（浅色主题要更淡） */
+  --halo: 0.07;
+}
+
+.dark {
+  --bg: 222 26% 8%;
+  --panel: 222 24% 11%;
+  --elevated: 222 22% 14%;
+  --line: 222 18% 20%;
+  --ink: 220 24% 93%;
+  --muted: 220 12% 70%;
+  --accent: 216 92% 66%;
+  --accent-ink: 222 40% 8%;
+  --ok: 145 55% 56%;
+  --warn: 38 88% 62%;
+  --err: 0 78% 66%;
+  --shadow: 220 80% 2%;
+  --halo: 0.13;
+}
+
+* { border-color: hsl(var(--line)); }
+
+html, body, #root { height: 100%; }
+
+html {
+  font-family: theme('fontFamily.sans');
+  /* 移动端避免横向被长路径撑破 */
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: hsl(var(--bg));
+  color: hsl(var(--ink));
+  font-family: theme('fontFamily.sans');
+  font-size: 14px;
+  line-height: 1.55;
+  /* 不用 -webkit-font-smoothing: antialiased：它在 Windows 上会关掉次像素渲染，
+     把中文渲染提细发虚，字反而看不清。保持浏览器默认即可。 */
+  overflow-x: hidden;
+}
+
+/* 表单元素默认继承页面字体，避免各浏览器回落到衬线/等宽 */
+button, input, select, textarea, optgroup { font: inherit; color: inherit; letter-spacing: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+
+/* 长单词/长路径在窄屏也要能换行 */
+p, span, div, td, th, li, h1, h2, h3, h4 { overflow-wrap: anywhere; }
+.num, code, pre, .font-mono { overflow-wrap: normal; }
+
+::selection { background: hsl(var(--accent) / 0.25); }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--line)); border-radius: 8px; border: 2px solid hsl(var(--bg)); }
+::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted) / 0.5); }
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-line bg-panel;
+    box-shadow: 0 1px 0 hsl(var(--shadow) / 0.03);
+  }
+  .field {
+    @apply h-9 w-full rounded-lg border border-line bg-elevated px-3 text-sm text-ink outline-none transition
+      placeholder:text-muted/70 focus:border-accent/60 focus:ring-2 focus:ring-accent/15;
+  }
+  .label { @apply mb-1.5 block text-xs font-medium text-muted; }
+  .divider { @apply h-px w-full bg-line; }
+  .num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+  .th { @apply px-2.5 py-1.5 text-left text-[12px] font-medium uppercase tracking-wide text-muted; }
+  .td { @apply px-2.5 py-2 align-middle text-[12.5px]; }
+}
+
+@layer utilities {
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+}
+
+dialog::backdrop { background: hsl(var(--shadow) / 0.55); backdrop-filter: blur(2px); }

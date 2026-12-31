@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+*.egg-info/
+
+# 本地运行数据 / 演示数据
+.devdata/
+.devmount/
+.demo/
+.diag/
+appmanager-data/
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# 前端依赖与产物（app/static 由构建阶段生成）
+frontend/node_modules/
+frontend/dist/
+app/static/
+
+# 工具 / 本地
+.shots/
+.browser-profile/
+.idea/
+.vscode/
+.DS_Store
+
+# 真实安装包样本（体积大，不进仓库）
+测试文件/

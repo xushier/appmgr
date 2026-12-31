@@ -1,0 +1,27 @@
+services:
+  app-manager:
+    # 多架构镜像（linux/amd64 + linux/arm64），Docker 会自动挑选匹配本机的那个
+    image: ghcr.io/xushier/appmgr:latest
+    # 想自己从源码构建就把上面 image 换成 build
+    # build: .
+    container_name: app-manager
+    ports: ["8080:8000"]
+    environment:
+      # 必填：openssl rand -hex 32
+      APP_SECRET_KEY: "${APP_SECRET_KEY:?请设置 APP_SECRET_KEY（openssl rand -hex 32）}"
+      APP_AUTO_MIGRATE: "true"
+      # 受管目录名（可改成中文，改完重启即可；详见 docs/storage-layout.md）
+      APP_INBOX_DIR: "inbox"
+      APP_LIBRARY_DIR: "Z"
+      APP_INTERNAL_DIR: ".appmanager"
+      APP_TRASH_RETENTION_DAYS: "30"
+      # 改成 NAS 上拥有软件目录的用户 uid/gid（id -u / id -g）
+      PUID: 1000
+      PGID: 1000
+      TZ: Asia/Shanghai
+    volumes:
+      # 用户软件目录（与 /data 必须是不同挂载）
+      - /volume1/software:/data/mount
+      # 元数据 / 备份 / 图标 / 临时：必须持久化
+      - ./appmanager-data:/data
+    restart: unless-stopped

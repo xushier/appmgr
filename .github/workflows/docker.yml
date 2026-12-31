@@ -1,0 +1,169 @@
+name: docker
+
+# 推送到 main → latest + sha-<short>
+# 推送 v* 标签   → latest + 版本号（如 0.2.0）
+#
+# 多架构的做法：**每个架构在各自的原生 runner 上构建**，不装 QEMU、不做交叉模拟。
+#   - amd64: ubuntu-latest（x86_64）
+#   - arm64: ubuntu-24.04-arm（GitHub 托管 ARM64 运行器，公开仓库免费）
+# 两个 job 各自 push-by-digest，最后由 merge job 用 `imagetools create` 合并成 manifest list。
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/xushier/appmgr
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # 计算版本号与要打的标签
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tags: ${{ steps.meta.outputs.tags }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Resolve version and tags
+        id: meta
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            # v0.2.0 -> 0.2.0
+            version="${GITHUB_REF_NAME#v}"
+            tags="latest ${version}"
+          else
+            version="$(sed -n 's/^__version__ = "\(.*\)"$/\1/p' app/__init__.py)"
+            tags="latest sha-${GITHUB_SHA::7}"
+          fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+          echo "version=${version}" >> "$GITHUB_STEP_SUMMARY"
+          echo "tags=${tags}" >> "$GITHUB_STEP_SUMMARY"
+
+  # 每个架构一个 job，原生构建
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            platform: linux/amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show host arch (must match target — no emulation)
+        run: |
+          echo "host arch : $(uname -m)"
+          echo "target    : ${{ matrix.platform }}"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push by digest
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: ${{ matrix.platform }}
+          build-args: |
+            APP_VERSION=${{ needs.prepare.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+          provenance: false
+          sbom: false
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Export digest
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/digests
+          digest='${{ steps.build.outputs.digest }}'
+          if [ -z "$digest" ]; then echo "no digest produced"; exit 1; fi
+          echo "$digest" > "/tmp/digests/${digest#sha256:}"
+          cat "/tmp/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ matrix.arch }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # 合并两个架构的 digest，打上 latest 与版本号标签
+  merge:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download digests
+        uses: actions/download-artifact@v4
+        with:
+          path: /tmp/digests
+          pattern: digest-*
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create manifest list and push
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          set -euo pipefail
+          cd /tmp/digests
+          ls -1
+          args=()
+          for tag in $TAGS; do args+=(-t "${IMAGE}:${tag}"); done
+          images=()
+          for f in *; do images+=("${IMAGE}@sha256:${f}"); done
+          docker buildx imagetools create "${args[@]}" "${images[@]}"
+
+      - name: Verify manifest
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+        run: |
+          set -euo pipefail
+          for tag in $TAGS; do
+            echo "== ${IMAGE}:${tag}"
+            docker buildx imagetools inspect "${IMAGE}:${tag}" | head -40
+          done
+          {
+            echo "### 镜像"
+            for tag in $TAGS; do echo "- \`${IMAGE}:${tag}\`"; done
+          } >> "$GITHUB_STEP_SUMMARY"
