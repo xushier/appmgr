@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Boxes, Loader2, ShieldCheck } from 'lucide-react'
+import { ArrowRight, Loader2 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
+import { Logo } from '@/components/Logo'
 import { Button, Field, Input, useToast } from '@/components/ui'
 
 export function Login() {
@@ -51,12 +52,10 @@ export function Login() {
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_20%_20%,hsl(var(--accent)/.18),transparent_55%),radial-gradient(circle_at_75%_75%,hsl(var(--accent)/.10),transparent_50%)]" />
         <div className="relative flex h-full flex-col justify-between p-12">
           <div className="flex items-center gap-3">
-            <div className="grid h-10 w-10 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink">
-              A
-            </div>
+            <Logo className="h-10 w-10 rounded-xl" />
             <div>
               <p className="text-sm font-semibold tracking-tight">App Manager</p>
-              <p className="text-xs text-muted">NAS 软件库管理</p>
+              <p className="text-xs text-muted">软件管理</p>
             </div>
           </div>
 
@@ -67,38 +66,16 @@ export function Login() {
               变成一个能检索的软件库。
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-muted">
-              扫描同步目录，解析版本与图标，按模板整理进软件库。
-              全流程可审计、可回滚、可分享。
+              扫描同步目录，解析版本与图标，整理归档。全流程可审计、可回滚、可分享。
             </p>
-            <div className="mt-8 grid grid-cols-2 gap-3">
-              {[
-                { icon: Boxes, title: '自动入库', text: '解析 exe / msi / 压缩包' },
-                { icon: ShieldCheck, title: '两阶段整理', text: '中断也能收敛回一致' },
-              ].map((item) => {
-                const Icon = item.icon
-                return (
-                  <div key={item.title} className="rounded-xl border border-line bg-bg/60 p-3">
-                    <Icon className="h-4 w-4 text-accent" strokeWidth={1.8} />
-                    <p className="mt-2 text-xs font-medium">{item.title}</p>
-                    <p className="mt-0.5 text-[12px] text-muted">{item.text}</p>
-                  </div>
-                )
-              })}
-            </div>
           </div>
-
-          <p className="text-[12px] text-muted/70">
-            v0.2 · 单镜像部署 · {setup?.mount_root ?? '/data/mount'}
-          </p>
         </div>
       </div>
 
       <div className="flex items-center justify-center px-5 py-12">
         <div className="w-full max-w-sm">
-          <div className="mb-7 lg:hidden">
-            <div className="mb-3 grid h-10 w-10 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink">
-              A
-            </div>
+          <div className="mb-7 flex items-center gap-2.5 lg:hidden">
+            <Logo className="h-10 w-10 rounded-xl" />
             <p className="text-sm font-semibold">App Manager</p>
           </div>
 
@@ -148,13 +125,6 @@ export function Login() {
               {!busy && <ArrowRight className="h-4 w-4" />}
             </Button>
           </form>
-
-          {initializing && setup && (
-            <div className="mt-5 rounded-lg border border-line bg-panel px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-              挂载目录 <span className="font-mono text-ink">{setup.mount_root}</span>
-              {!setup.mount_writable && <span className="text-warn">（当前不可写）</span>}
-            </div>
-          )}
         </div>
       </div>
     </div>

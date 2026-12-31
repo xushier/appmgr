@@ -17,6 +17,7 @@ import { useAuth } from '@/lib/auth'
 import { useTheme } from '@/lib/theme'
 import { useUiPrefs } from '@/lib/prefs'
 import { cn, initials } from '@/lib/utils'
+import { Logo } from '@/components/Logo'
 import { Segmented } from '@/components/ui'
 
 const NAV = [
@@ -57,13 +58,11 @@ export function Layout() {
         )}
       >
         <div className={cn('flex items-center pb-5', collapsed ? 'justify-center px-0' : 'gap-2.5 px-2')}>
-          <div className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-accent text-sm font-bold text-accent-ink shadow-sm">
-            A
-          </div>
+          <Logo />
           {!collapsed && (
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold tracking-tight">App Manager</p>
-              <p className="truncate text-[12px] text-muted">NAS 软件库</p>
+              <p className="truncate text-[12px] text-muted">软件管理</p>
             </div>
           )}
         </div>
